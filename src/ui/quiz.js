@@ -96,6 +96,14 @@ export function runSession(root, ctx, { mode, queue, patternId = null }) {
       h('strong', {}, `Not ${bank.patternsById[nm.p].name}: `), rich(nm.why)));
   }
 
+  // After an answer the picked option is disabled, which drops keyboard focus
+  // to the page. Move it to the button that continues, so Enter/Space goes on.
+  // Deferred so the key event that answered can't also press the new button.
+  function focusNext(el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    setTimeout(() => { if (el.isConnected) el.focus({ preventScroll: true }); }, 0);
+  }
+
   // ---------- L1 ----------
   function renderRecognise(problem) {
     const q = buildRecognise(problem, bank.patternsById);
@@ -128,7 +136,7 @@ export function runSession(root, ctx, { mode, queue, patternId = null }) {
         results.push({ id: problem.id, level: 1, pass: false });
         area.append(nextButton());
       }
-      area.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      focusNext(area.lastElementChild);
     }));
   }
 
@@ -173,7 +181,7 @@ export function runSession(root, ctx, { mode, queue, patternId = null }) {
           class: 'btn primary block',
           onclick: () => { if (last) summary(); else { step += 1; draw(); } },
         }, last ? 'Finish L2' : 'Next question →'));
-        area.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        focusNext(area.lastElementChild);
       }));
     };
 
@@ -182,6 +190,7 @@ export function runSession(root, ctx, { mode, queue, patternId = null }) {
       ctx.save();
       results.push({ id: problem.id, level: 2, pass: allCorrect });
       const right = tally.filter(Boolean).length;
+      const next = nextButton();
       render(root, 
         header(problem, 2), titleEl(problem),
         feedbackEl(allCorrect, allCorrect ? `All ${steps.length} right: L3 unlocked` : `${right} / ${steps.length}: stays at L2`, [
@@ -196,8 +205,9 @@ export function runSession(root, ctx, { mode, queue, patternId = null }) {
         h('div', { class: 'tools' },
           h('button', { class: 'btn ghost', onclick: () => digDeeper(problem, {}) }, 'Dig deeper'),
           h('a', { class: 'btn ghost', href: leetcodeUrl(problem.slug), target: '_blank', rel: 'noopener noreferrer' }, 'LeetCode ↗')),
-        nextButton(),
+        next,
       );
+      setTimeout(() => { if (next.isConnected) next.focus({ preventScroll: true }); }, 0);
     };
     draw();
   }
@@ -262,7 +272,7 @@ export function runSession(root, ctx, { mode, queue, patternId = null }) {
     const input = h('input', {
       type: 'text', class: 'answer-input', placeholder: 'Type the pattern…', autocomplete: 'off',
       autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Pattern name',
-      onkeydown: (e) => { if (e.key === 'Enter') check(); },
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } },
     });
     const checkBtn = h('button', { class: 'btn primary', onclick: () => check() }, 'Check');
     const hintBtn = h('button', { class: 'btn ghost', onclick: () => nextHint() }, 'Hint 1 of 3');
@@ -390,11 +400,12 @@ export function runSession(root, ctx, { mode, queue, patternId = null }) {
             class: 'btn primary',
             onclick: () => { recordMiss(); go(); },
           }, 'Count as a miss →')));
+        focusNext(area.lastElementChild.querySelector('.btn.primary'));
       } else {
         if (pending) recordMiss();
         area.append(nextButton());
+        focusNext(area.lastElementChild);
       }
-      area.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function recordMiss() {
@@ -467,6 +478,8 @@ export function runSession(root, ctx, { mode, queue, patternId = null }) {
         bank.problemsById[r.id].title, h('span', { class: 'muted' }, ` · L${r.level}${r.override ? ' (override)' : ''}${r.slow ? ' (slow)' : ''}`)))),
       body,
     );
+    const primary = root.querySelector('.stack .btn.primary');
+    if (primary) setTimeout(() => primary.focus({ preventScroll: true }), 0);
   }
 
   if (!queue.length) {

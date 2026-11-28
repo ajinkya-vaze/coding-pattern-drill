@@ -77,6 +77,16 @@ async function start() {
   }
 
   window.addEventListener('hashchange', route);
+  // A link to the page you are already on (e.g. "Resume the drill" on the drill's
+  // own finish screen, or "Another session" at the end of Play) changes no hash,
+  // so no hashchange fires. Re-route by hand.
+  root.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.getAttribute('href') !== location.hash) return;
+    e.preventDefault();
+    route();
+  });
   route();
 }
 
